@@ -56,6 +56,9 @@ struct SettingsView: View {
     @State private var showConfirmation = false
     @State private var disclosureExpanded = true
 
+    // Update Manager
+    @StateObject private var updateManager = UpdateManager.shared
+
     enum LocationType: String, CaseIterable {
         case `default` = "Default"
         case custom = "Custom"
@@ -254,9 +257,79 @@ struct SettingsView: View {
                     sectionTitle("About")
                     sectionDescription("This is an example app template. Replace with your app description.")
                 }
+
+                Divider()
+
+                // Version Section
+                VStack(alignment: .leading, spacing: 10) {
+                    sectionTitle("Version")
+                    HStack {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("Current Version: \(updateManager.currentVersion) (\(updateManager.buildNumber))")
+                                .font(.system(size: 11))
+                                .foregroundStyle(.secondary)
+                            updateStatusView
+                        }
+                        Spacer()
+                        Button("Check for Updates") {
+                            Task {
+                                await updateManager.checkForUpdates()
+                            }
+                        }
+                        .buttonStyle(.bordered)
+                        .controlSize(.small)
+                        .disabled(updateManager.updateStatus == .checking)
+                    }
+                }
+
                 Spacer(minLength: 0)
             }
             .padding(30)
+        }
+    }
+
+    @ViewBuilder
+    private var updateStatusView: some View {
+        switch updateManager.updateStatus {
+        case .idle:
+            EmptyView()
+        case .checking:
+            HStack(spacing: 6) {
+                ProgressView()
+                    .scaleEffect(0.6)
+                Text("Checking for updates...")
+                    .font(.system(size: 11))
+                    .foregroundStyle(.secondary)
+            }
+        case .updateAvailable(let version):
+            HStack(spacing: 6) {
+                Image(systemName: "arrow.down.circle.fill")
+                    .foregroundStyle(.green)
+                Text("Update available: v\(version)")
+                    .font(.system(size: 11))
+                    .foregroundStyle(.green)
+                Button("Download") {
+                    updateManager.openReleasePage()
+                }
+                .buttonStyle(.link)
+                .font(.system(size: 11))
+            }
+        case .upToDate:
+            HStack(spacing: 6) {
+                Image(systemName: "checkmark.circle.fill")
+                    .foregroundStyle(.blue)
+                Text("You're up to date!")
+                    .font(.system(size: 11))
+                    .foregroundStyle(.secondary)
+            }
+        case .error(let message):
+            HStack(spacing: 6) {
+                Image(systemName: "exclamationmark.triangle.fill")
+                    .foregroundStyle(.orange)
+                Text("Error: \(message)")
+                    .font(.system(size: 11))
+                    .foregroundStyle(.orange)
+            }
         }
     }
 
